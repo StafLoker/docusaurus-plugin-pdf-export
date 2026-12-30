@@ -1,0 +1,52 @@
+{
+  "name": "@stafloker/docusaurus-plugin-pdf-export",
+  "version": "1.0.0",
+  "description": "Docusaurus plugin that prints one PDF per docs folder, with your own cover pages and a download page.",
+  "keywords": [
+    "docusaurus",
+    "docusaurus-plugin",
+    "download",
+    "pdf"
+  ],
+  "license": "MIT",
+  "author": "StafLoker",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/StafLoker/docusaurus-plugin-pdf-export"
+  },
+  "files": [
+    "src",
+    "templates"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./client": {
+      "types": "./src/client.d.ts",
+      "default": "./src/client.js"
+    },
+    "./templates/*": "./templates/*"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@docusaurus/utils": "^3.10.2",
+    "@docusaurus/utils-validation": "^3.10.2",
+    "@puppeteer/browsers": "^3.3.3"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.85.0"
+  },
+  "peerDependencies": {
+    "@docusaurus/core": "^3.10.2",
+    "react": ">=18.0.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "packageManager": "pnpm@12.31.0"
+}
