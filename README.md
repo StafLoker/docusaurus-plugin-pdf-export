@@ -1,6 +1,16 @@
 <div align="center">
 <h1><b>docusaurus-plugin-pdf-export</b></h1>
 <i>~ One PDF per docs folder, built with your site ~</i>
+
+   <p align="center">
+      <a href="https://www.npmjs.com/package/@stafloker/docusaurus-plugin-pdf-export">npm</a> ·
+      <a href="https://github.com/StafLoker/docusaurus-plugin-pdf-export/releases">Releases</a>
+   </p>
+</div>
+
+<div align="center">
+   <a href="https://github.com/StafLoker/docusaurus-plugin-pdf-export/releases"><img src="https://img.shields.io/github/release-pre/StafLoker/docusaurus-plugin-pdf-export.svg?style=flat" alt="latest version"/></a>
+   <a href="https://github.com/StafLoker/docusaurus-plugin-pdf-export/blob/main/LICENSE"><img src="https://img.shields.io/github/license/StafLoker/docusaurus-plugin-pdf-export.svg?style=flat" alt="license"/></a>
 </div>
 
 A Docusaurus plugin for sites whose readers also need the documentation offline. `docusaurus build` prints each configured docs folder as a PDF with your own cover pages, and adds a page to download them. Needs Docusaurus 3.10.2 or later.
