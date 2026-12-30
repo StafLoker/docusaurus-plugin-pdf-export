@@ -1,0 +1,67 @@
+# Publishes a Docusaurus site with its PDFs to GitHub Pages on every push to main.
+#
+# 1. Copy this file to .github/workflows/deploy.yml of the site.
+# 2. In the repository: Settings > Pages > Source: GitHub Actions.
+# 3. In docusaurus.config.js: url "https://<user>.github.io" and baseUrl "/<repository>/".
+#
+# The site uses pnpm, with "packageManager" in its package.json and its lockfile committed.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # "last updated" of the docs reads the whole history
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The headless Chrome of the plugin, so that each run does not download it again.
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/pdf-export
+          key: pdf-chrome-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      # Ubuntu runners block the sandbox of a downloaded Chrome.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # Prints the PDFs too: they end up in build/pdf.
+      - run: pnpm build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
