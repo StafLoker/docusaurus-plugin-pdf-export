@@ -1,0 +1,122 @@
+name: Release and Publish
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches package.json
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+
+  ci:
+    uses: ./.github/workflows/ci.yaml
+
+  publish-npm:
+    needs: [check-version, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Publish to npm
+        run: |
+          set +e
+          OUTPUT=$(pnpm publish --access public --no-git-checks 2>&1)
+          RC=$?
+          set -e
+          echo "$OUTPUT"
+          if [ $RC -ne 0 ]; then
+            echo "$OUTPUT" | grep -qiE "previously published|cannot publish over|version already exists" || exit $RC
+            echo "Version already published, skipping."
+          fi
+
+  publish-gh:
+    needs: [check-version, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@stafloker"
+      - name: Publish to GitHub Packages
+        run: |
+          set +e
+          OUTPUT=$(pnpm publish --no-git-checks 2>&1)
+          RC=$?
+          set -e
+          echo "$OUTPUT"
+          if [ $RC -ne 0 ]; then
+            echo "$OUTPUT" | grep -qiE "previously published|cannot publish over|version already exists" || exit $RC
+            echo "Version already published, skipping."
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release:
+    needs: [publish-npm, publish-gh]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Get version from tag
+        id: version
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/v}
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=$GITHUB_REF_NAME" >> $GITHUB_OUTPUT
+
+      - uses: actions/checkout@v7
+
+      - name: Collect the notes of the version
+        id: notes
+        run: |
+          {
+            echo "body<<NOTES_EOF"
+            scripts/release-body.sh "@stafloker/docusaurus-plugin-pdf-export" "$GITHUB_REF_NAME"
+            echo "NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "${{ steps.version.outputs.tag }}"
+          generate_release_notes: true
+          body: |
+            ${{ steps.notes.outputs.body }}
+
+            ## Install
+
+            ### pnpm — Latest
+            ```bash
+            pnpm add @stafloker/docusaurus-plugin-pdf-export
+            ```
+
+            ### pnpm — Versioned
+            ```bash
+            pnpm add @stafloker/docusaurus-plugin-pdf-export@${{ steps.version.outputs.version }}
+            ```
+
+            ### GitHub Packages
+            ```bash
+            pnpm add @stafloker/docusaurus-plugin-pdf-export@${{ steps.version.outputs.version }} --registry=https://npm.pkg.github.com
+            ```
