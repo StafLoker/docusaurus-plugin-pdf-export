@@ -36,14 +36,33 @@ test("rejects a part that returns the wrong type", async () => {
   await assert.rejects(layoutBook({ footer: () => ({ centre: "x" }) }, book), PartError);
 });
 
-test("the basic template leaves out what is empty", async () => {
-  const { html, css } = await layoutBook(basic(), book);
+test("the basic template escapes the texts it prints", async () => {
+  const { html, css } = await layoutBook(basic({ company: { name: "Acme" }, documentType: "Manual" }), book);
 
   assert.match(html, /pdf-cover.*pdf-document-info.*pdf-contents.*pdf-chapter.*pdf-back-cover/s);
   assert.match(html, /A &#38; B/);
   // The title is raw in the CSS, where it is a quoted string, and escaped in the HTML.
   assert.doesNotMatch(html, /<Acme>|<img/);
   assert.doesNotMatch(`${html}${css}`, /undefined/);
+});
+
+test("the basic template prints nothing of a field the site does not set", async () => {
+  const { html, css } = await layoutBook(basic(), book);
+
+  assert.match(html, /pdf-cover.*pdf-document-info.*pdf-contents.*pdf-chapter/s);
+  assert.doesNotMatch(html, /pdf-back-cover|class="kind"|©|<p[^>]*><\/p>/);
+  assert.doesNotMatch(css, /©|undefined/);
+  assert.match(css, /@top-right \{ content: " "; \}/);
+  assert.match(css, /@bottom-left \{ content: " "; \}/);
+});
+
+test("the back cover is printed with any one of its fields", async () => {
+  for (const own of [{ tagline: "x" }, { company: { name: "x" } }, { company: { email: "x" } }, { company: { hours: "x" } }]) {
+    const { html } = await layoutBook(basic(own), book);
+
+    assert.match(html, /pdf-back-cover/);
+    assert.doesNotMatch(html, /<p[^>]*><\/p>|<footer><\/footer>/);
+  }
 });
 
 test("waits for a part that reads its content, and names it when its image is missing", async () => {
@@ -68,4 +87,12 @@ test("accepts the known placeholders of a file name, with one that tells the PDF
   assert.equal(errorOf("{site} {name} {locale} {date}"), undefined);
   assert.ok(errorOf("{site} {date}"));
   assert.ok(errorOf("{title} {version}"));
+});
+
+test("prints the product version only when the template gets one", async () => {
+  const versioned = await layoutBook(basic({ productVersion: "<2.3>" }), book);
+  const plain = await layoutBook(basic(), book);
+
+  assert.equal(versioned.html.match(/&#60;2\.3&#62;/g).length, 2);
+  assert.doesNotMatch(plain.html, /Version/);
 });
